@@ -53,6 +53,7 @@ def csv_columns() -> list[str]:
         "agent_diff_lines",
         "turns_assistant",
         "cost_usd_estimate",
+        "cost_source",
         "tokens_input",
         "tokens_output",
         "tokens_cache_read",
