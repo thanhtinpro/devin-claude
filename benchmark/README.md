@@ -1,7 +1,9 @@
 # devin-claude benchmark harness
 
-Compare three Claude Code harness configurations on the same task, on as many
-machines as you like, with auto-scoring.
+Compare three harness configurations on the same task, on as many machines as
+you like, with auto-scoring. **Agent-agnostic** — run with Claude Code, Devin,
+Cursor, ChatGPT, Aider, OpenHands, or any other AI coding agent (see
+[`PROTOCOL.md`](./PROTOCOL.md)).
 
 ## What it measures
 
@@ -30,16 +32,20 @@ Each run records:
 - `pass_to_pass_sample_passed` — do a few pre-existing tests still pass?
 - `resolved` = both of the above (this is the SWE-Bench definition of success)
 - `duration_seconds`, `turns_assistant`, `agent_diff_lines`
-- `tokens_{input,output,cache_read,cache_creation}` and `cost_usd_estimate` (Opus 4.7 pricing)
-- `claude_code_version`, `model` (for reproducibility)
+- `tokens_{input,output,cache_read,cache_creation}` and `cost_usd_estimate`
+  (uses authoritative cost when the agent reports it, otherwise Opus 4.7 pricing per-token)
+- `agent`, `model`, `cost_source` (for reproducibility & auditability)
 
 `score.py` aggregates `logs/*/summary.json` into `reports/report.{csv,md,json}`.
 Reports from multiple machines are mergeable: `cat machineA/report.csv machineB/report.csv | sort -u > combined.csv`.
 
 ## Quick start
 
-Prerequisites: `git`, `curl`, `bash`, Node ≥ 18, and an Anthropic account with
-Opus 4.7 access. Linux/macOS supported; Windows via WSL.
+Prerequisites: `git`, `curl`, `bash`, Node ≥ 18. Linux/macOS supported;
+Windows via WSL. Each agent has its own requirements (see
+[`PROTOCOL.md`](./PROTOCOL.md)).
+
+### Option 1 — fully automated with Claude Code (default)
 
 ```bash
 git clone https://github.com/thanhtinpro/devin-claude
@@ -51,6 +57,36 @@ export ANTHROPIC_API_KEY=sk-...
 ./run.sh all sympy__sympy-20212 1     # 1 run × 3 configs = 3 runs (~6–15 minutes)
 python3 score.py                      # writes reports/report.{csv,md,json}
 ```
+
+### Option 2 — any other agent (Devin / Cursor / ChatGPT / Aider / OpenHands / ...)
+
+Use the operator-driven `manual` adapter — no API key needed by the harness.
+
+```bash
+cd devin-claude/benchmark
+./setup.sh
+
+export AGENT=manual
+export AGENT_NAME=devin               # any label: "cursor-opus", "chatgpt-o3", "aider-sonnet", ...
+./run.sh all sympy__sympy-20212 1
+```
+
+The harness prepares one workspace at a time, prints its path and the prompt,
+then pauses at a `manual>` prompt. Run your agent against that workspace in
+another terminal/session, then type `d` (done) to score and move to the next
+config. See [`PROTOCOL.md`](./PROTOCOL.md) for the full workflow.
+
+### Option 3 — agent ran elsewhere; you only have a diff file
+
+```bash
+export AGENT=patch
+export AGENT_NAME=devin-cloud
+export PATCHES_DIR=~/devin-patches    # contains <CFG>-<INST>-<IDX>.diff files
+./run.sh all sympy__sympy-20212 1
+```
+
+Useful for Devin cloud runs, ChatGPT one-shots, or any setup where the agent
+is not on the same machine as the harness.
 
 To get statistically useful signal, run more iterations:
 
@@ -64,15 +100,18 @@ To run on multiple instances:
 ./run.sh all all 3                    # all instances × all configs × 3 runs
 ```
 
-## Cost guardrails
+## Cost guardrails (claude-code adapter)
 
-Each run is hard-capped by Claude Code itself (passed on the CLI):
+Each `claude-code` run is hard-capped by Claude Code itself (passed on the CLI):
 
 - `--max-budget-usd 1.5` (default; override with `BENCHMARK_MAX_BUDGET_USD`)
 - `--max-turns 60` (default; override with `BENCHMARK_MAX_TURNS`)
 
 A worst-case 3-config × 1-instance × 1-run benchmark is bounded by **\$4.50**.
 In practice runs cost well below the cap; `score.py` prints actual usage.
+
+For other agents these caps are advisory only — the operator is responsible
+for staying within budget.
 
 ## Switching the model
 
