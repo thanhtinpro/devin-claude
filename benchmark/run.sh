@@ -178,9 +178,17 @@ run_one() {
 import json, sys, pathlib
 log_path = sys.argv[1]
 log_dir  = pathlib.Path(sys.argv[2])
-totals = {"input": 0, "output": 0, "cache_read": 0, "cache_creation": 0}
-turns = 0
-result_text = ""
+# Per Claude Code stream-json:
+#   - each `assistant` event carries per-turn `message.usage`
+#   - the final `result` event reports the *cumulative* `usage` for the run
+# So we accumulate per-turn assistant usage, and use `result.usage` only as a
+# fallback when no assistant events were seen. We also prefer
+# `result.total_cost_usd` when Claude Code reports it.
+turn_totals    = {"input": 0, "output": 0, "cache_read": 0, "cache_creation": 0}
+result_totals  = None
+result_cost    = None
+turns          = 0
+result_text    = ""
 try:
     with open(log_path) as f:
         for line in f:
@@ -191,33 +199,54 @@ try:
                 obj = json.loads(line)
             except Exception:
                 continue
-            u = None
-            if isinstance(obj, dict):
-                if obj.get("type") == "result":
-                    if isinstance(obj.get("usage"), dict):
-                        u = obj["usage"]
-                    result_text = obj.get("result") or obj.get("text") or ""
-                elif obj.get("type") == "assistant" and isinstance(obj.get("message"), dict):
-                    if isinstance(obj["message"].get("usage"), dict):
-                        u = obj["message"]["usage"]
-                        turns += 1
-                elif "usage" in obj and isinstance(obj["usage"], dict):
+            if not isinstance(obj, dict):
+                continue
+            if obj.get("type") == "assistant" and isinstance(obj.get("message"), dict):
+                u = obj["message"].get("usage")
+                if isinstance(u, dict):
+                    turn_totals["input"]          += int(u.get("input_tokens", 0) or 0)
+                    turn_totals["output"]         += int(u.get("output_tokens", 0) or 0)
+                    turn_totals["cache_read"]     += int(u.get("cache_read_input_tokens", 0) or 0)
+                    turn_totals["cache_creation"] += int(u.get("cache_creation_input_tokens", 0) or 0)
+                    turns += 1
+            elif obj.get("type") == "result":
+                if isinstance(obj.get("usage"), dict):
                     u = obj["usage"]
-            if u:
-                totals["input"]         += int(u.get("input_tokens", 0) or 0)
-                totals["output"]        += int(u.get("output_tokens", 0) or 0)
-                totals["cache_read"]    += int(u.get("cache_read_input_tokens", 0) or 0)
-                totals["cache_creation"]+= int(u.get("cache_creation_input_tokens", 0) or 0)
+                    result_totals = {
+                        "input":          int(u.get("input_tokens", 0) or 0),
+                        "output":         int(u.get("output_tokens", 0) or 0),
+                        "cache_read":     int(u.get("cache_read_input_tokens", 0) or 0),
+                        "cache_creation": int(u.get("cache_creation_input_tokens", 0) or 0),
+                    }
+                if isinstance(obj.get("total_cost_usd"), (int, float)):
+                    result_cost = float(obj["total_cost_usd"])
+                elif isinstance(obj.get("cost_usd"), (int, float)):
+                    result_cost = float(obj["cost_usd"])
+                result_text = obj.get("result") or obj.get("text") or ""
 except FileNotFoundError:
     pass
+
+# Prefer per-turn sum (verifiable); fall back to result totals (which Claude Code
+# sometimes only emits in `result` if the run was a single round-trip).
+if turns > 0:
+    totals = turn_totals
+else:
+    totals = result_totals or turn_totals
+
 # Approx Opus 4.7 pricing (USD per token):
 #   input: $15/1M, output: $75/1M, cache_read: $1.50/1M, cache_creation: $18.75/1M
-cost = (totals["input"] * 15
+priced_cost = (totals["input"] * 15
         + totals["output"] * 75
         + totals["cache_read"] * 1.5
         + totals["cache_creation"] * 18.75) / 1_000_000
+
+cost = result_cost if result_cost is not None else priced_cost
+
 (log_dir / "tokens.json").write_text(json.dumps({
-    "tokens": totals, "turns_assistant": turns, "cost_usd_estimate": round(cost, 4),
+    "tokens": totals,
+    "turns_assistant": turns,
+    "cost_usd_estimate": round(cost, 4),
+    "cost_source": "claude_code_total_cost_usd" if result_cost is not None else "computed_from_tokens",
     "result_preview": result_text[:500],
 }, indent=2))
 PY
