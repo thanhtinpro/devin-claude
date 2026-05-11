@@ -1,0 +1,16 @@
+{
+  "instance_id": "sympy__sympy-20212",
+  "repo": "sympy/sympy",
+  "base_commit": "a106f4782a9dbe7f8fd16030f15401d977e03ae9",
+  "version": "1.7",
+  "python_version": "3.9",
+  "FAIL_TO_PASS": ["sympy/core/tests/test_power.py::test_zero"],
+  "PASS_TO_PASS_SAMPLE": [
+    "sympy/core/tests/test_power.py::test_rational",
+    "sympy/core/tests/test_power.py::test_negative_real",
+    "sympy/core/tests/test_power.py::test_pow_as_base_exp"
+  ],
+  "install_command": "pip install mpmath pytest && pip install -e .",
+  "test_command": "python -m pytest {test_id} -x --tb=short --no-header",
+  "source": "princeton-nlp/SWE-bench_Lite"
+}
