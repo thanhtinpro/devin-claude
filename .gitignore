@@ -45,3 +45,9 @@ venv/
 
 # uv
 .uv-cache/
+
+# Benchmark harness runtime artifacts (gitignored; created by benchmark/setup.sh / run.sh / score.py)
+benchmark/.targets/
+benchmark/.runs/
+benchmark/logs/
+benchmark/reports/
