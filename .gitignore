@@ -1,0 +1,47 @@
+# Devin-claude runtime artifacts (planning files generated in working dirs).
+# Only ignore at repo root and per-project working dirs, NOT inside vendored
+# skill template folders (.claude/skills/**/templates/).
+.planning/
+.plan-attestation
+.plan/
+/task_plan.md
+/findings.md
+/progress.md
+**/.planning/
+# Match any task_plan.md / findings.md / progress.md NOT under a templates/ dir
+# by re-including templates explicitly:
+!**/templates/task_plan.md
+!**/templates/findings.md
+!**/templates/progress.md
+
+# Claude Code session artifacts
+.claude/cache/
+.claude/state/
+.claude/local/
+
+# claude-mem local data (lives in ~/.claude, but ignore if leaked)
+*.claude-mem.sqlite
+*.claude-mem.sqlite-*
+
+# Editors / OS
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Node / Bun
+node_modules/
+.bun/
+*.log
+npm-debug.log*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# uv
+.uv-cache/
