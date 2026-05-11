@@ -42,10 +42,10 @@ def csv_columns() -> list[str]:
         "config_description",
         "instance",
         "run_index",
+        "agent",
         "model",
-        "claude_code_version",
         "duration_seconds",
-        "claude_exit_code",
+        "agent_exit_code",
         "test_patch_apply_failed",
         "fail_to_pass_passed",
         "pass_to_pass_sample_passed",
@@ -116,6 +116,7 @@ def aggregate(runs: list[dict[str, Any]]) -> dict[str, Any]:
     summary["total_cost_usd"]    = sum(r.get("cost_usd_estimate", 0.0) for r in runs)
     summary["instances_covered"] = sorted({r["instance"] for r in runs})
     summary["models_used"]       = sorted({r["model"] for r in runs if "model" in r})
+    summary["agents_used"]       = sorted({r.get("agent", "unknown") for r in runs})
     return summary
 
 
@@ -128,6 +129,7 @@ def write_markdown(runs: list[dict[str, Any]], agg: dict[str, Any], out_path: pa
     lines.append(f"- Total resolved (FAIL_TO_PASS + PASS_TO_PASS_SAMPLE both pass): **{agg['total_resolved']}**")
     lines.append(f"- Total estimated cost: **${agg['total_cost_usd']:.4f} USD**")
     lines.append(f"- Instances: `{', '.join(agg['instances_covered'])}`")
+    lines.append(f"- Agents: `{', '.join(agg['agents_used'])}`")
     lines.append(f"- Models: `{', '.join(agg['models_used'])}`")
     lines.append("")
 
